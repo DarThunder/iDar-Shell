@@ -1,8 +1,7 @@
 local args = {...}
-local path_helper = require("iDar.Shell.src.helpers.path_helper")
 
 if #args == 0 then
-    print("Use: rm [-rf] <path>")
+    sys.write(1, "Use: rm [-rf] <path>\n")
     return
 end
 
@@ -21,32 +20,32 @@ for _, arg in ipairs(args) do
 end
 
 if #targets == 0 then
-    print("rm: missing operant")
+    sys.write(2, "rm: missing operant\n")
     return
 end
 
 local function rm(path)
-    if not fs.exists(path) then
+    if not sys.exists(path) then
         if not force then
-            print("rm: don't exists '" .. path .. "'")
+            sys.write(2, "rm: don't exists '" .. path .. "'\n")
         end
         return
     end
 
-    if fs.isDir(path) then
+    if sys.is_dir(path) then
         if not recursive then
-            print("rm: '" .. path .. "' is a directory, try with flag -r")
+            sys.write(2, "rm: '" .. path .. "' is a directory, try with flag -r\n")
             return
         end
-        for _, child in ipairs(fs.list(path)) do
+        for _, child in ipairs(sys.list(path)) do
             rm(path .. "/" .. child)
         end
-        fs.delete(path)
+        sys.delete(path)
     else
-        fs.delete(path)
+        sys.delete(path)
     end
 end
 
 for _, target in ipairs(targets) do
-    rm(path_helper.resolve_path(target))
+    rm(target)
 end

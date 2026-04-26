@@ -1,28 +1,27 @@
 local args = {...}
-local path_helper = require("iDar.Shell.src.helpers.path_helper")
 
 if #args == 0 then
-    print("Use: vi <file>")
+    sys.write(1, "Use: vi <file>\n")
     return
 end
 
-local target_path = path_helper.resolve_path(args[1])
+local target_path = args[1]
 local buffer = {}
 local mode = "normal"
 local cursor_x, cursor_y = 1, 1
-local scroll_y = 0
+local scroll_x, scroll_y = 0, 0
 local command_text = ""
 local running = true
 local modified = false
 
 local function load_file()
-    if fs.exists(target_path) and not fs.isDir(target_path) then
-        local file = io.open(target_path, "r")
-        if file then
-            for line in file:lines() do
+    if sys.exists(target_path) and not sys.is_dir(target_path) then
+        local fd = sys.open(target_path, "r")
+        if fd then
+            for line in sys.lines(fd) do
                 table.insert(buffer, line)
             end
-            file:close()
+            sys.close(fd)
         end
     end
     if #buffer == 0 then
@@ -31,12 +30,12 @@ local function load_file()
 end
 
 local function save_file()
-    local file = io.open(target_path, "w")
-    if file then
+    local fd = sys.open(target_path, "w")
+    if fd then
         for _, line in ipairs(buffer) do
-            file:write(line .. "\n")
+            sys.write(fd, line .. "\n")
         end
-        file:close()
+        sys.close(fd)
         modified = false
         return true
     end
@@ -52,7 +51,7 @@ local function clamp_cursor()
 end
 
 local function adjust_scroll()
-    local _, h = term.getSize()
+    local w, h = term.getSize()
     local view_height = h - 2
 
     if cursor_y <= scroll_y then
@@ -60,7 +59,14 @@ local function adjust_scroll()
     elseif cursor_y > scroll_y + view_height then
         scroll_y = cursor_y - view_height
     end
+
+    if cursor_x <= scroll_x then
+        scroll_x = cursor_x - 1
+    elseif cursor_x > scroll_x + w - 1 then
+        scroll_x = cursor_x - w + 1
+    end
     scroll_y = math.max(0, scroll_y)
+    scroll_x = math.max(0, scroll_x)
 end
 
 local function draw()
@@ -70,14 +76,16 @@ local function draw()
     for i = 1, h - 2 do
         local buf_line = i + scroll_y
         term.setCursorPos(1, i)
+        term.clearLine()
 
         if buffer[buf_line] then
             local line = buffer[buf_line]
             term.setTextColor(colors.white)
-            write(line)
+            local visible_text = line:sub(scroll_x + 1, scroll_x + w)
+            sys.write(1, visible_text)
         else
             term.setTextColor(colors.blue)
-            write("~")
+            sys.write(1, "~")
         end
     end
 
@@ -85,27 +93,27 @@ local function draw()
     term.clearLine()
     if mode == "command" then
         term.setTextColor(colors.white)
-        write(":" .. command_text)
+        sys.write(1, ":" .. command_text)
     elseif mode == "insert" then
         term.setTextColor(colors.green)
-        write("-- INSERT --")
+        sys.write(1, "-- INSERT --")
     else
         term.setTextColor(colors.yellow)
         local status = modified and "[Modified]" or ""
-        write('"' .. args[1] .. '"  ' .. #buffer .. " lines  " .. status)
+        sys.write(1, '"' .. args[1] .. '"  ' .. #buffer .. " lines  " .. status)
     end
 
-    if mode == "insert" then
-        term.setCursorPos(cursor_x, cursor_y - scroll_y)
+    if mode == "command" then
+        term.setCursorPos(#command_text + 2, h - 1)
     else
-        term.setCursorPos(1, h)
+        term.setCursorPos(cursor_x - scroll_x, cursor_y - scroll_y)
     end
     term.setCursorBlink(true)
 end
 
 while running do
     draw()
-    local event, p1 = os.pullEvent()
+    local event, p1 = sys.pull_input()
 
     if event == "key" then
 
@@ -141,10 +149,23 @@ while running do
 
         elseif mode == "insert" then
 
-            if p1 == keys.leftShift and (mode ~= "normal" or mode ~= "command") then
+            if p1 == keys.tab then
             mode = "normal"
             command_text = ""
             clamp_cursor()
+
+            elseif p1 == keys.left then
+                cursor_x = math.max(1, cursor_x - 1)
+            elseif p1 == keys.right then
+                cursor_x = math.min(#(buffer[cursor_y] or "") + 1, cursor_x + 1)
+            elseif p1 == keys.up then
+                cursor_y = math.max(1, cursor_y - 1)
+                clamp_cursor()
+                adjust_scroll()
+            elseif p1 == keys.down then
+                cursor_y = math.min(#buffer, cursor_y + 1)
+                clamp_cursor()
+                adjust_scroll()
 
             elseif p1 == keys.backspace then
                 if cursor_x > 1 then
@@ -184,16 +205,16 @@ while running do
             elseif p1 == keys.enter then
                 if command_text == "w" then
                     if save_file() then
-                        print("Saved.")
+                        sys.write(1, "Saved.")
                     else
-                        print("Error to save.")
+                        sys.write(1, "Error to save.")
                     end
                     mode = "normal"
                 elseif command_text == "q" then
                     if not modified then
                         running = false
                     else
-                        print("File modified. Use :q! to exit without saving.")
+                        sys.write(1, "File modified. Use :q! to exit without saving.")
                         mode = "normal"
                     end
                 elseif command_text == "q!" then
@@ -202,7 +223,7 @@ while running do
                     if save_file() then
                         running = false
                     else
-                        print("Error to save.")
+                        sys.write(1, "Error to save.")
                     end
                 end
                 command_text = ""

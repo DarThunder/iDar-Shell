@@ -1,22 +1,20 @@
 local args = {...}
-local path = require("iDar.Shell.src.helpers.path_helper")
 
-local target_path = args[1] or "."
-local target = path.resolve_path(target_path)
+local target = args[1] or sys.get_cwd()
 
-if fs.exists(target) and fs.isDir(target) then
-    local files = fs.list(target)
+if sys.exists(target) and sys.is_dir(target) then
+    local files = sys.list(target)
     for _, f in ipairs(files) do
-        if fs.isDir(fs.combine(target, f)) then
+        if sys.is_dir(sys.combine(target, f)) then
             term.setTextColor(colors.blue)
-            write(f .. "  ")
+            sys.write(1, f .. "  ")
         else
             term.setTextColor(colors.white)
-            write(f .. "  ")
+            sys.write(1, f .. "  ")
         end
     end
-    print()
+    sys.write(1, "\n")
     term.setTextColor(colors.white)
 else
-    print("ls: Cannot access '" .. target_path .. "': No such file or directory")
+    sys.write(2, "ls: Cannot access '" .. target .. "': No such file or directory\n")
 end

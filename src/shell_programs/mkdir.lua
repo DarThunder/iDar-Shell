@@ -1,8 +1,7 @@
 local args = {...}
-local path_helper = require("iDar.Shell.src.helpers.path_helper")
 
 if #args == 0 then
-    print("Use: mkdir [-p] <directory>")
+    sys.write(1, "Use: mkdir [-p] <directory>\n")
     return
 end
 
@@ -18,12 +17,11 @@ for _, arg in ipairs(args) do
 end
 
 for _, arg in ipairs(targets) do
-    local path = path_helper.resolve_path(arg)
-    if fs.exists(path) then
+    if sys.exists(arg) then
         if not parents then
-            print("mkdir: '" .. arg .. "' already exist")
+            sys.write(2, "mkdir: '" .. arg .. "' already exist\n")
         end
     else
-        fs.makeDir(path)
+        sys.mkdir(arg)
     end
 end

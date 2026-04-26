@@ -1,35 +1,30 @@
 local command = {}
 
-function command.resolve_command(PROGRAMS_DIR, cmd)
+function command.resolve_command(PROGRAMS_DIR, cmd, sys)
     if string.find(cmd, "/") or string.find(cmd, "\\") then
-        if fs.exists(cmd) and not fs.isDir(cmd) then
+        if sys.exists(cmd) and not sys.is_dir(cmd) then
             return cmd
         end
         return nil
     end
 
-    local ptr_path = fs.combine(PROGRAMS_DIR, cmd .. ".ptr")
-    
-    if fs.exists(ptr_path) and not fs.isDir(ptr_path) then
-        local file = io.open(ptr_path, "r")
-        if file then
-            local target_path = file:read("*a")
-            file:close()
-            
+    local ptr_path = "/" .. sys.combine(PROGRAMS_DIR, cmd .. ".ptr")
+
+    if sys.exists(ptr_path) and not sys.is_dir(ptr_path) then
+        local fd = sys.open(ptr_path, "r")
+        if fd then
+            local target_path = sys.read(fd)
+            sys.close(fd)
+
             target_path = target_path:match("^%s*(.-)%s*$")
-            
-            if target_path and target_path ~= "" and fs.exists(target_path) and not fs.isDir(target_path) then
+
+            if target_path and target_path ~= "" and sys.exists(target_path) and not sys.is_dir(target_path) then
                 return target_path
             else
-                print("Error: '" .. cmd .. ".ptr' refers to an invalid or missing path (" .. tostring(target_path) .. ")")
+                sys.write(2, "Error: '" .. cmd .. ".ptr' refers to an invalid or missing path (" .. tostring(target_path) .. ")\n")
                 return nil
             end
         end
-    end
-
-    local lua_path = fs.combine(PROGRAMS_DIR, cmd .. ".lua")
-    if fs.exists(lua_path) and not fs.isDir(lua_path) then
-        return lua_path
     end
 
     return nil
